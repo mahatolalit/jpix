@@ -1,4 +1,5 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, Body
+from fastapi.responses import JSONResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
@@ -9,7 +10,6 @@ from pydantic import BaseModel, Field
 from typing import List
 import uuid
 from datetime import datetime
-
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -25,7 +25,6 @@ app = FastAPI()
 # Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
-
 # Define Models
 class StatusCheck(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -35,7 +34,7 @@ class StatusCheck(BaseModel):
 class StatusCheckCreate(BaseModel):
     client_name: str
 
-# Add your routes to the router instead of directly to app
+# Health and sample routes
 @api_router.get("/")
 async def root():
     return {"message": "Hello World"}
@@ -50,9 +49,51 @@ async def create_status_check(input: StatusCheckCreate):
 @api_router.get("/status", response_model=List[StatusCheck])
 async def get_status_checks():
     status_checks = await db.status_checks.find().to_list(1000)
+    # Ensure UUID strings are preserved, avoid ObjectId usage
     return [StatusCheck(**status_check) for status_check in status_checks]
 
-# Include the router in the main app
+# Realtime Voice (OpenAI) integration router under /api/realtime
+realtime_router = APIRouter(prefix="/realtime")
+
+OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY")
+
+# Try to import emergentintegrations and register realtime routes if key is available
+_realtime_enabled = False
+try:
+    if OPENAI_API_KEY:
+        from emergentintegrations.llm.openai import OpenAIChatRealtime  # type: ignore
+        chat = OpenAIChatRealtime(api_key=OPENAI_API_KEY)
+        OpenAIChatRealtime.register_openai_realtime_router(realtime_router, chat)
+        _realtime_enabled = True
+except Exception as e:
+    # Log and fall back to graceful error endpoints
+    logging.getLogger(__name__).warning(f"Realtime integration not initialized: {e}")
+    _realtime_enabled = False
+
+# If realtime isn't enabled (missing key or import failure), expose friendly endpoints
+if not _realtime_enabled:
+    @realtime_router.post("/session")
+    async def realtime_session_placeholder():
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "OPENAI_API_KEY missing",
+                "detail": "Add OPENAI_API_KEY to backend/.env and restart backend to enable realtime voice.",
+            },
+        )
+
+    @realtime_router.post("/negotiate")
+    async def realtime_negotiate_placeholder(offer_sdp: str = Body(..., media_type="application/sdp")):
+        return JSONResponse(
+            status_code=400,
+            content={
+                "error": "OPENAI_API_KEY missing",
+                "detail": "Add OPENAI_API_KEY to backend/.env and restart backend to enable realtime voice.",
+            },
+        )
+
+# Include routers
+api_router.include_router(realtime_router)
 app.include_router(api_router)
 
 app.add_middleware(
