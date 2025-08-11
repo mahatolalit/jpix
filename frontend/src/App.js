@@ -337,18 +337,26 @@ function Robot3D({ speaking, perfLow, themeKey }) {
 
 // 4th enhancement: GLTF humanoid rig with skeletal animations
 function useGLBAvailable(url) {
-  const [ready, setReady] = useState(false);
+  const [state, setState] = useState({ ready: false, mime: "", ok: false });
   useEffect(() => {
-    let mounted = true;
-    fetch(url, { method: "HEAD" })
-      .then((res) => {
-        if (!mounted) return;
-        setReady(res.ok);
-      })
-      .catch(() => mounted && setReady(false));
-    return () => (mounted = false);
+    let active = true;
+    (async () => {
+      try {
+        const resp = await fetch(url, { method: "GET" });
+        const ct = resp.headers.get("content-type") || "";
+        const ok = resp.ok;
+        // Accept typical GLB types or generic binary
+        const isGL = ok && (ct.includes("model/gltf-binary") || ct.includes("application/octet-stream") || ct.includes("model/gltf+json"));
+        if (active) setState({ ready: !!isGL, mime: ct, ok });
+      } catch (e) {
+        if (active) setState({ ready: false, mime: "", ok: false });
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, [url]);
-  return ready;
+  return state; // {ready, mime, ok}
 }
 
 function HumanoidRig({ url = "/robot.glb", speaking }) {
@@ -357,17 +365,14 @@ function HumanoidRig({ url = "/robot.glb", speaking }) {
   const { actions, mixer } = useAnimations(animations, group);
 
   useEffect(() => {
-    // Play Idle animation if available, otherwise first clip
     const idle = actions?.["Idle"] || (actions && Object.values(actions)[0]);
     if (idle) idle.play();
     return () => mixer && mixer.stopAllAction();
   }, [actions, mixer]);
 
-  useFrame(({ clock }) => {
+  useFrame(() => {
     if (!mixer) return;
     mixer.update(0.016);
-    // Optionally: modulate a head bone or a material emissive based on speaking
-    // This is asset-specific; left generic for now
   });
 
   return <primitive ref={group} object={scene} position={[0, 0, 0]} />;
@@ -375,8 +380,6 @@ function HumanoidRig({ url = "/robot.glb", speaking }) {
 
 function App() {
   const { init, disconnect, state, error } = useRealtimeAudioChat();
-
-  // UX state: theme + performance
   const [themeKey, setThemeKey] = useState("studio");
   const [perfMode, setPerfMode] = useState("auto"); // auto | high | low
 
@@ -399,7 +402,8 @@ function App() {
     return { label: "Start Voice Chat", action: init };
   }, [state, init, disconnect]);
 
-  const hasRig = useGLBAvailable("/robot.glb");
+  const glbCheck = useGLBAvailable("/robot.glb");
+  const hasRig = glbCheck.ready;
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 to-slate-900 text-white">
@@ -411,15 +415,10 @@ function App() {
           </a>
         </header>
 
-        {/* Controls Bar */}
         <div className="mt-6 flex flex-wrap items-center gap-3 text-sm">
           <div className="flex items-center gap-2">
             <span className="text-slate-400">Theme</span>
-            <select
-              value={themeKey}
-              onChange={(e) => setThemeKey(e.target.value)}
-              className="bg-slate-900/60 border border-slate-700 rounded px-2 py-1 focus:outline-none"
-            >
+            <select value={themeKey} onChange={(e) => setThemeKey(e.target.value)} className="bg-slate-900/60 border border-slate-700 rounded px-2 py-1 focus:outline-none">
               {Object.entries(THEMES).map(([k, v]) => (
                 <option key={k} value={k}>{v.label}</option>
               ))}
@@ -427,11 +426,7 @@ function App() {
           </div>
           <div className="flex items-center gap-2">
             <span className="text-slate-400">Performance</span>
-            <select
-              value={perfMode}
-              onChange={(e) => setPerfMode(e.target.value)}
-              className="bg-slate-900/60 border border-slate-700 rounded px-2 py-1 focus:outline-none"
-            >
+            <select value={perfMode} onChange={(e) => setPerfMode(e.target.value)} className="bg-slate-900/60 border border-slate-700 rounded px-2 py-1 focus:outline-none">
               <option value="auto">Auto</option>
               <option value="high">High</option>
               <option value="low">Low</option>
@@ -443,28 +438,16 @@ function App() {
         <main className="mt-8 grid lg:grid-cols-2 gap-10 items-center">
           <section>
             <h2 className="text-4xl font-bold leading-tight">Talk to your 3D robot in real time</h2>
-            <p className="mt-4 text-slate-300">
-              Click the button to start a live conversation. The robot performs full 3D gestures while it speaks.
-            </p>
+            <p className="mt-4 text-slate-300">Click the button to start a live conversation. The robot performs full 3D gestures while it speaks.</p>
 
             <div className="mt-6 flex items-center gap-3">
-              <button
-                disabled={state === "connecting"}
-                onClick={cta.action || undefined}
-                className={`px-5 py-3 rounded-md font-medium shadow-lg transition ${
-                  state === "connected" ? "bg-rose-500 hover:bg-rose-600" : "bg-sky-500 hover:bg-sky-600"
-                } ${state === "connecting" ? "opacity-60 cursor-not-allowed" : ""}`}
-              >
+              <button disabled={state === "connecting"} onClick={cta.action || undefined} className={`px-5 py-3 rounded-md font-medium shadow-lg transition ${state === "connected" ? "bg-rose-500 hover:bg-rose-600" : "bg-sky-500 hover:bg-sky-600"} ${state === "connecting" ? "opacity-60 cursor-not-allowed" : ""}`}>
                 {cta.label}
               </button>
-              <span className="text-sm text-slate-400">
-                Status: <strong className="text-slate-200">{state}</strong>
-              </span>
+              <span className="text-sm text-slate-400">Status: <strong className="text-slate-200">{state}</strong></span>
             </div>
 
-            {error && (
-              <div className="mt-4 text-amber-300 bg-amber-950/30 border border-amber-800 rounded p-3">{error}</div>
-            )}
+            {error && <div className="mt-4 text-amber-300 bg-amber-950/30 border border-amber-800 rounded p-3">{error}</div>}
 
             {state === "missing_key" && (
               <ul className="mt-4 text-slate-300 text-sm list-disc pl-5 space-y-1">
@@ -490,11 +473,7 @@ function App() {
               }}
             >
               <Stage themeKey={themeKey} perfLow={perfLow}>
-                <Suspense fallback={
-                  <group>
-                    <Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} />
-                  </group>
-                }>
+                <Suspense fallback={<group><Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} /></group>}>
                   {hasRig ? (
                     <HumanoidRig url="/robot.glb" speaking={state === "connecting" || state === "connected"} />
                   ) : (
@@ -505,7 +484,7 @@ function App() {
             </Canvas>
             {!hasRig && (
               <div className="text-xs text-slate-500 p-3 border-t border-slate-800 bg-slate-950/60">
-                Tip: add a GLB humanoid file at public/robot.glb to use a rigged model with skeletal animations.
+                Tip: add a GLB humanoid file at public/robot.glb to use a rigged model with skeletal animations. Detected MIME: {glbCheck.mime || "none"}
               </div>
             )}
           </section>
