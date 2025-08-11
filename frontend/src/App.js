@@ -1,8 +1,9 @@
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 import axios from "axios";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
+import { useGLTF, useAnimations } from "@react-three/drei";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -240,32 +241,27 @@ function Robot3D({ speaking, perfLow, themeKey }) {
 
   return (
     <group ref={group} position={[0, 0, 0]} scale={[1.05, 1.05, 1.05]}>
-      {/* Ground */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.01, 0]}>
         <circleGeometry args={[3.2, 64]} />
         <meshStandardMaterial color="#121a2d" />
       </mesh>
 
       <group ref={hips}>
-        {/* Hips */}
         <mesh position={[0, 0.6, 0]} castShadow={!perfLow}>
           <boxGeometry args={[0.68, 0.28, 0.44]} />
           <meshStandardMaterial color="#23324b" metalness={0.25} roughness={0.55} />
         </mesh>
 
-        {/* Chest */}
         <mesh ref={chest} position={[0, 1.2, 0]} castShadow={!perfLow}>
           <boxGeometry args={[0.95, 1.25, 0.52]} />
           <meshStandardMaterial color="#2c3a55" metalness={0.25} roughness={0.45} />
         </mesh>
 
-        {/* Head */}
         <group ref={head} position={[0, 2.0, 0]}>
           <mesh castShadow={!perfLow}>
             <sphereGeometry args={[0.38, 24, 24]} />
             <meshStandardMaterial color="#1b263a" metalness={0.2} roughness={0.55} />
           </mesh>
-          {/* Eyes */}
           <mesh ref={leftEye} position={[-0.13, 0.02, 0.33]}>
             <sphereGeometry args={[0.042, 16, 16]} />
             <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.6} />
@@ -274,14 +270,12 @@ function Robot3D({ speaking, perfLow, themeKey }) {
             <sphereGeometry args={[0.042, 16, 16]} />
             <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.6} />
           </mesh>
-          {/* Mouth */}
           <mesh ref={mouth} position={[0, -0.12, 0.35]}>
             <boxGeometry args={[0.2, 0.06, 0.02]} />
-            <meshStandardMaterial color={themeMouthColor} emissive={themeMouthColor} emissiveIntensity={0.4} />
+            <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={0.4} />
           </mesh>
         </group>
 
-        {/* Left Arm */}
         <group ref={leftArm} position={[-0.63, 1.4, 0]}>
           <mesh castShadow={!perfLow}>
             <boxGeometry args={[0.18, 0.18, 0.18]} />
@@ -297,7 +291,6 @@ function Robot3D({ speaking, perfLow, themeKey }) {
           </mesh>
         </group>
 
-        {/* Right Arm */}
         <group ref={rightArm} position={[0.63, 1.4, 0]}>
           <mesh castShadow={!perfLow}>
             <boxGeometry args={[0.18, 0.18, 0.18]} />
@@ -313,7 +306,6 @@ function Robot3D({ speaking, perfLow, themeKey }) {
           </mesh>
         </group>
 
-        {/* Legs */}
         <group ref={leftLeg} position={[-0.22, 0.4, 0]}>
           <mesh castShadow={!perfLow}>
             <cylinderGeometry args={[0.09, 0.09, 0.85, 16]} />
@@ -343,6 +335,44 @@ function Robot3D({ speaking, perfLow, themeKey }) {
   );
 }
 
+// 4th enhancement: GLTF humanoid rig with skeletal animations
+function useGLBAvailable(url) {
+  const [ready, setReady] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    fetch(url, { method: "HEAD" })
+      .then((res) => {
+        if (!mounted) return;
+        setReady(res.ok);
+      })
+      .catch(() => mounted && setReady(false));
+    return () => (mounted = false);
+  }, [url]);
+  return ready;
+}
+
+function HumanoidRig({ url = "/robot.glb", speaking }) {
+  const { scene, animations } = useGLTF(url);
+  const group = useRef();
+  const { actions, mixer } = useAnimations(animations, group);
+
+  useEffect(() => {
+    // Play Idle animation if available, otherwise first clip
+    const idle = actions?.["Idle"] || (actions && Object.values(actions)[0]);
+    if (idle) idle.play();
+    return () => mixer && mixer.stopAllAction();
+  }, [actions, mixer]);
+
+  useFrame(({ clock }) => {
+    if (!mixer) return;
+    mixer.update(0.016);
+    // Optionally: modulate a head bone or a material emissive based on speaking
+    // This is asset-specific; left generic for now
+  });
+
+  return <primitive ref={group} object={scene} position={[0, 0, 0]} />;
+}
+
 function App() {
   const { init, disconnect, state, error } = useRealtimeAudioChat();
 
@@ -353,11 +383,10 @@ function App() {
   const perfLow = useMemo(() => {
     if (perfMode === "low") return true;
     if (perfMode === "high") return false;
-    // auto heuristic based on device
     const mem = (navigator && navigator.deviceMemory) || 4;
     const cores = (navigator && navigator.hardwareConcurrency) || 4;
     const dpr = (typeof window !== "undefined" && window.devicePixelRatio) || 1;
-    return mem <= 4 || cores <= 4 || dpr > 2.5; // conservative for low-end or very high DPR
+    return mem <= 4 || cores <= 4 || dpr > 2.5;
   }, [perfMode]);
 
   useEffect(() => {
@@ -369,6 +398,8 @@ function App() {
     if (state === "connecting") return { label: "Connecting...", action: null };
     return { label: "Start Voice Chat", action: init };
   }, [state, init, disconnect]);
+
+  const hasRig = useGLBAvailable("/robot.glb");
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-slate-950 to-slate-900 text-white">
@@ -459,9 +490,24 @@ function App() {
               }}
             >
               <Stage themeKey={themeKey} perfLow={perfLow}>
-                <Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} />
+                <Suspense fallback={
+                  <group>
+                    <Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} />
+                  </group>
+                }>
+                  {hasRig ? (
+                    <HumanoidRig url="/robot.glb" speaking={state === "connecting" || state === "connected"} />
+                  ) : (
+                    <Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} />
+                  )}
+                </Suspense>
               </Stage>
             </Canvas>
+            {!hasRig && (
+              <div className="text-xs text-slate-500 p-3 border-t border-slate-800 bg-slate-950/60">
+                Tip: add a GLB humanoid file at public/robot.glb to use a rigged model with skeletal animations.
+              </div>
+            )}
           </section>
         </main>
       </div>
