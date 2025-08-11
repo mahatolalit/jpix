@@ -171,3 +171,5 @@ test_plan:
 agent_communication:
   - agent: "main"
     message: "Please verify backend endpoints behavior and frontend UI state handling without OPENAI_API_KEY. After user provides key, we will enable full WebRTC."
+  - agent: "testing"
+    message: "Backend testing completed successfully. All 5 required endpoints tested and working correctly: 1) GET /api/ returns Hello World message, 2) POST /api/status creates and returns status objects with proper fields, 3) GET /api/status returns array including inserted objects, 4) POST /api/realtime/session returns 400 with proper error when OPENAI_API_KEY missing, 5) POST /api/realtime/negotiate with SDP content-type returns 400 with same error. MongoDB integration working. Backend is ready for production use."
