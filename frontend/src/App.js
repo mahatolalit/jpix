@@ -107,172 +107,192 @@ function Robot3D({ speaking }) {
   const head = useRef();
   const mouth = useRef();
   const chest = useRef();
+  const hips = useRef();
   const leftLeg = useRef();
   const rightLeg = useRef();
   const leftEye = useRef();
   const rightEye = useRef();
+  const leftFoot = useRef();
+  const rightFoot = useRef();
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
-    const amp = speaking ? 0.9 : 0.35;
-    const speed = speaking ? 2.2 : 1.2;
+    const amp = speaking ? 1.0 : 0.35;
+    const speed = speaking ? 2.4 : 1.1;
 
-    // Idle hover and subtle turn
+    // Whole body hover and gentle turn
     if (group.current) {
-      group.current.rotation.y = Math.sin(t * 0.25) * 0.25;
-      group.current.position.y = Math.sin(t * 1.2) * 0.06 + 0.06;
+      group.current.rotation.y = Math.sin(t * 0.22) * 0.24;
+      group.current.position.y = Math.sin(t * 1.1) * 0.05 + 0.05;
     }
 
-    // Arms wave animation
+    // Hips sway
+    if (hips.current) {
+      hips.current.rotation.y = Math.sin(t * 0.9) * 0.1;
+      hips.current.position.x = Math.sin(t * 0.9) * 0.05;
+    }
+
+    // Arms wave and swing
     if (leftArm.current) {
-      leftArm.current.rotation.z = Math.sin(t * speed) * amp * 0.7 - 0.15;
-      leftArm.current.rotation.x = Math.cos(t * speed * 0.7) * amp * 0.25;
+      leftArm.current.rotation.z = Math.sin(t * speed) * amp * 0.65 - 0.1;
+      leftArm.current.rotation.x = Math.cos(t * speed * 0.6) * amp * 0.25;
     }
     if (rightArm.current) {
-      rightArm.current.rotation.z = -Math.sin(t * speed + Math.PI / 2) * amp * 0.7 + 0.15;
-      rightArm.current.rotation.x = Math.cos(t * speed * 0.7 + 0.6) * amp * 0.25;
+      rightArm.current.rotation.z = -Math.sin(t * speed + Math.PI / 2) * amp * 0.65 + 0.1;
+      rightArm.current.rotation.x = Math.cos(t * speed * 0.6 + 0.6) * amp * 0.25;
     }
 
-    // Head nod and tilt
+    // Head expressive nod and tilt
     if (head.current) {
-      head.current.rotation.x = Math.sin(t * (0.9 + (speaking ? 0.7 : 0))) * 0.16;
+      head.current.rotation.x = Math.sin(t * (0.95 + (speaking ? 0.6 : 0))) * 0.17;
       head.current.rotation.z = Math.sin(t * 0.7) * 0.07;
     }
 
-    // Breathing
+    // Chest breathing
     if (chest.current) {
-      const breathe = 1 + Math.sin(t * 1.1) * 0.025;
+      const breathe = 1 + Math.sin(t * 1.15) * 0.03;
       chest.current.scale.set(1, breathe, 1);
     }
 
     // Mouth talking
     if (mouth.current) {
-      const open = speaking ? 0.36 + (Math.sin(t * 18) * 0.28 + 0.28) : 0.1;
+      const open = speaking ? 0.36 + (Math.sin(t * 18) * 0.3 + 0.3) : 0.1;
       mouth.current.scale.y = open;
-      mouth.current.material.emissiveIntensity = speaking ? 1.2 : 0.25;
+      mouth.current.material.emissiveIntensity = speaking ? 1.25 : 0.25;
     }
 
-    // Legs swing
-    if (leftLeg.current) {
-      leftLeg.current.rotation.x = Math.sin(t * 1.3) * 0.08;
-    }
-    if (rightLeg.current) {
-      rightLeg.current.rotation.x = -Math.sin(t * 1.3) * 0.08;
-    }
+    // Walk-in-place leg cycle and foot tap
+    const legAmp = speaking ? 0.18 : 0.06;
+    if (leftLeg.current) leftLeg.current.rotation.x = Math.sin(t * 1.6) * legAmp;
+    if (rightLeg.current) rightLeg.current.rotation.x = -Math.sin(t * 1.6) * legAmp;
+    if (leftFoot.current) leftFoot.current.rotation.x = Math.max(0, -Math.sin(t * 3)) * 0.25;
+    if (rightFoot.current) rightFoot.current.rotation.x = Math.max(0, Math.sin(t * 3)) * 0.25;
 
-    // Eye blink (scale Y down briefly)
-    const blinkPhase = (Math.sin(t * 2.2) + 1) / 2; // 0..1
-    const blink = blinkPhase > 0.95 ? 0.15 : 1; // occasional blink
+    // Eye blink
+    const blinkPhase = (Math.sin(t * 2.1) + 1) / 2; // 0..1
+    const blink = blinkPhase > 0.96 ? 0.12 : 1; // quick blink
     if (leftEye.current) leftEye.current.scale.y = blink;
     if (rightEye.current) rightEye.current.scale.y = blink;
   });
 
   return (
-    <group ref={group} position={[0, 0.2, 0]}>
+    <group ref={group} position={[0, 0, 0]} scale={[1.05, 1.05, 1.05]}>
       {/* Ground */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
+      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow position={[0, -0.01, 0]}>
         <circleGeometry args={[3.2, 64]} />
-        <meshStandardMaterial color="#0d1426" />
+        <meshStandardMaterial color="#121a2d" />
       </mesh>
 
-      {/* Body core */}
-      <group>
+      <group ref={hips}>
+        {/* Hips */}
+        <mesh position={[0, 0.6, 0]} castShadow>
+          <boxGeometry args={[0.68, 0.28, 0.44]} />
+          <meshStandardMaterial color="#23324b" metalness={0.25} roughness={0.55} />
+        </mesh>
+
         {/* Chest */}
-        <mesh ref={chest} position={[0, 1.1, 0]} castShadow>
-          <boxGeometry args={[0.9, 1.2, 0.5]} />
-          <meshStandardMaterial color="#2b3445" metalness={0.25} roughness={0.45} />
+        <mesh ref={chest} position={[0, 1.2, 0]} castShadow>
+          <boxGeometry args={[0.95, 1.25, 0.52]} />
+          <meshStandardMaterial color="#2c3a55" metalness={0.25} roughness={0.45} />
         </mesh>
 
         {/* Head */}
-        <group ref={head} position={[0, 1.9, 0]}>
+        <group ref={head} position={[0, 2.0, 0]}>
           <mesh castShadow>
-            <sphereGeometry args={[0.36, 32, 32]} />
-            <meshStandardMaterial color="#1a2333" metalness={0.2} roughness={0.55} />
+            <sphereGeometry args={[0.38, 32, 32]} />
+            <meshStandardMaterial color="#1b263a" metalness={0.2} roughness={0.55} />
           </mesh>
           {/* Eyes */}
-          <mesh ref={leftEye} position={[-0.12, 0.02, 0.31]}>
-            <sphereGeometry args={[0.04, 16, 16]} />
-            <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.4} />
+          <mesh ref={leftEye} position={[-0.13, 0.02, 0.33]}>
+            <sphereGeometry args={[0.042, 16, 16]} />
+            <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.6} />
           </mesh>
-          <mesh ref={rightEye} position={[0.12, 0.02, 0.31]}>
-            <sphereGeometry args={[0.04, 16, 16]} />
-            <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.4} />
+          <mesh ref={rightEye} position={[0.13, 0.02, 0.33]}>
+            <sphereGeometry args={[0.042, 16, 16]} />
+            <meshStandardMaterial color="#67e8f9" emissive="#22d3ee" emissiveIntensity={1.6} />
           </mesh>
           {/* Mouth */}
-          <mesh ref={mouth} position={[0, -0.12, 0.33]}>
-            <boxGeometry args={[0.18, 0.06, 0.02]} />
-            <meshStandardMaterial color="#0ea5e9" emissive="#0ea5e9" emissiveIntensity={0.35} />
+          <mesh ref={mouth} position={[0, -0.12, 0.35]}>
+            <boxGeometry args={[0.2, 0.06, 0.02]} />
+            <meshStandardMaterial color="#38bdf8" emissive="#38bdf8" emissiveIntensity={0.4} />
           </mesh>
         </group>
 
         {/* Left Arm */}
-        <group ref={leftArm} position={[-0.6, 1.3, 0]}>
+        <group ref={leftArm} position={[-0.63, 1.4, 0]}>
+          {/* Shoulder */}
+          <mesh castShadow>
+            <boxGeometry args={[0.18, 0.18, 0.18]} />
+            <meshStandardMaterial color="#1b263a" />
+          </mesh>
           {/* Upper arm */}
-          <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
+          <mesh rotation={[0, 0, Math.PI / 2]} castShadow position={[0, -0.05, 0]}>
             <cylinderGeometry args={[0.08, 0.08, 0.6, 16]} />
-            <meshStandardMaterial color="#1a2333" metalness={0.25} roughness={0.5} />
+            <meshStandardMaterial color="#22304a" metalness={0.25} roughness={0.5} />
           </mesh>
           {/* Hand */}
-          <mesh position={[0.35, 0, 0]} castShadow>
+          <mesh position={[0.38, -0.02, 0]} castShadow>
             <sphereGeometry args={[0.11, 16, 16]} />
             <meshStandardMaterial color="#f472b6" metalness={0.1} roughness={0.4} />
           </mesh>
         </group>
 
         {/* Right Arm */}
-        <group ref={rightArm} position={[0.6, 1.3, 0]}>
-          <mesh rotation={[0, 0, Math.PI / 2]} castShadow>
-            <cylinderGeometry args={[0.08, 0.08, 0.6, 16]} />
-            <meshStandardMaterial color="#1a2333" metalness={0.25} roughness={0.5} />
+        <group ref={rightArm} position={[0.63, 1.4, 0]}>
+          <mesh castShadow>
+            <boxGeometry args={[0.18, 0.18, 0.18]} />
+            <meshStandardMaterial color="#1b263a" />
           </mesh>
-          <mesh position={[-0.35, 0, 0]} castShadow>
+          <mesh rotation={[0, 0, Math.PI / 2]} castShadow position={[0, -0.05, 0]}>
+            <cylinderGeometry args={[0.08, 0.08, 0.6, 16]} />
+            <meshStandardMaterial color="#22304a" metalness={0.25} roughness={0.5} />
+          </mesh>
+          <mesh position={[-0.38, -0.02, 0]} castShadow>
             <sphereGeometry args={[0.11, 16, 16]} />
             <meshStandardMaterial color="#f472b6" metalness={0.1} roughness={0.4} />
           </mesh>
         </group>
 
-        {/* Hips */}
-        <mesh position={[0, 0.45, 0]} castShadow>
-          <boxGeometry args={[0.6, 0.25, 0.4]} />
-          <meshStandardMaterial color="#1a2333" metalness={0.25} roughness={0.6} />
-        </mesh>
-
         {/* Legs */}
-        <group ref={leftLeg} position={[-0.2, 0.1, 0]}>
-          <mesh rotation={[0, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.09, 0.09, 0.8, 16]} />
+        <group ref={leftLeg} position={[-0.22, 0.4, 0]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.09, 0.09, 0.85, 16]} />
             <meshStandardMaterial color="#334155" />
           </mesh>
-          <mesh position={[0, -0.45, 0.12]} castShadow>
-            <boxGeometry args={[0.22, 0.1, 0.35]} />
-            <meshStandardMaterial color="#0f172a" />
-          </mesh>
+          <group ref={leftFoot} position={[0, -0.5, 0.17]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.24, 0.1, 0.36]} />
+              <meshStandardMaterial color="#0f172a" />
+            </mesh>
+          </group>
         </group>
-        <group ref={rightLeg} position={[0.2, 0.1, 0]}>
-          <mesh rotation={[0, 0, 0]} castShadow>
-            <cylinderGeometry args={[0.09, 0.09, 0.8, 16]} />
+        <group ref={rightLeg} position={[0.22, 0.4, 0]}>
+          <mesh castShadow>
+            <cylinderGeometry args={[0.09, 0.09, 0.85, 16]} />
             <meshStandardMaterial color="#334155" />
           </mesh>
-          <mesh position={[0, -0.45, 0.12]} castShadow>
-            <boxGeometry args={[0.22, 0.1, 0.35]} />
-            <meshStandardMaterial color="#0f172a" />
-          </mesh>
+          <group ref={rightFoot} position={[0, -0.5, 0.17]}>
+            <mesh castShadow>
+              <boxGeometry args={[0.24, 0.1, 0.36]} />
+              <meshStandardMaterial color="#0f172a" />
+            </mesh>
+          </group>
         </group>
       </group>
 
       {/* Lights */}
-      <hemisphereLight intensity={0.8} groundColor={"#0b1220"} />
-      <ambientLight intensity={0.55} />
+      <hemisphereLight intensity={0.9} groundColor={"#0b1220"} />
+      <ambientLight intensity={0.65} />
       <spotLight
-        position={[2, 4, 3]}
+        position={[2.5, 5, 4]}
         angle={0.6}
-        penumbra={0.5}
-        intensity={1.8}
+        penumbra={0.6}
+        intensity={1.6}
         castShadow
         shadow-bias={-0.0001}
       />
-      <pointLight position={[-3, 2, 2]} intensity={0.9} color="#7dd3fc" />
-      <directionalLight position={[-4, 2, -2]} intensity={0.4} color="#a78bfa" />
+      <directionalLight position={[-4, 3, -2]} intensity={0.7} color="#a78bfa" castShadow />
+      <pointLight position={[-3, 1.5, 2]} intensity={0.8} color="#7dd3fc" />
     </group>
   );
 }
@@ -352,15 +372,15 @@ function App() {
             <Canvas
               shadows
               dpr={[1, 2]}
-              camera={{ position: [0, 1.6, 3.2], fov: 45 }}
+              camera={{ position: [0, 1.8, 5.2], fov: 40 }}
               gl={{
                 toneMapping: THREE.ACESFilmicToneMapping,
                 outputColorSpace: THREE.SRGBColorSpace,
                 antialias: true,
               }}
             >
-              <color attach="background" args={["#0b1120"]} />
-              <fog attach="fog" args={["#0b1120", 10, 24]} />
+              <color attach="background" args={["#0e1726"]} />
+              <fog attach="fog" args={["#0e1726", 9, 26]} />
               <Robot3D speaking={state === "connecting" || state === "connected"} />
             </Canvas>
           </section>
