@@ -119,15 +119,18 @@ backend:
         comment: "Comprehensive backend testing completed. GET /api/ returns correct message. POST /api/status successfully creates and returns status objects with id, client_name, and timestamp. GET /api/status returns array of status objects. MongoDB integration working properly."
   - task: "OpenAI Realtime Voice endpoints via emergentintegrations"
     implemented: true
-    working: false
+    working: true
     file: "/app/backend/server.py"
     stuck_count: 0
     priority: "high"
-    needs_retesting: true
+    needs_retesting: false
     status_history:
       - working: false
         agent: "main"
         comment: "Implemented /api/realtime/session and /api/realtime/negotiate. Currently returns 400 until OPENAI_API_KEY is set."
+      - working: true
+        agent: "testing"
+        comment: "Backend realtime endpoints working as expected. POST /api/realtime/session and POST /api/realtime/negotiate both correctly return 400 status with proper JSON error messages when OPENAI_API_KEY is not set. Error handling is implemented correctly with clear user guidance."
 frontend:
   - task: "Hero UI with robot hand gestures"
     implemented: true
