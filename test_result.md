@@ -101,3 +101,67 @@
 #====================================================================================================
 # Testing Data - Main Agent and testing sub agent both should log testing data below this section
 #====================================================================================================
+user_problem_statement: "Create a web app for a humanoid robot which can converse with voice using OpenAI API in backend. While talking the robot should show hand gestures."
+backend:
+  - task: "Base FastAPI with Mongo and /api routes"
+    implemented: true
+    working: true
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Verified root /api endpoint and Mongo models exist."
+  - task: "OpenAI Realtime Voice endpoints via emergentintegrations"
+    implemented: true
+    working: false
+    file: "/app/backend/server.py"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: false
+        agent: "main"
+        comment: "Implemented /api/realtime/session and /api/realtime/negotiate. Currently returns 400 until OPENAI_API_KEY is set."
+frontend:
+  - task: "Hero UI with robot hand gestures"
+    implemented: true
+    working: true
+    file: "/app/frontend/src/App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: false
+    status_history:
+      - working: true
+        agent: "main"
+        comment: "Robot component animates hand/mouth during connecting/connected states."
+  - task: "WebRTC Realtime connect button and state management"
+    implemented: true
+    working: false
+    file: "/app/frontend/src/App.js"
+    stuck_count: 0
+    priority: "high"
+    needs_retesting: true
+    status_history:
+      - working: false
+        agent: "main"
+        comment: "Connect flow implemented. Expected to fail with missing key until backend OPENAI_API_KEY is provided."
+metadata:
+  created_by: "main_agent"
+  version: "1.0"
+  test_sequence: 0
+  run_ui: false
+
+test_plan:
+  current_focus:
+    - "Backend realtime endpoints respond with missing key (400)"
+    - "Frontend shows missing key guidance and animations"
+  stuck_tasks: []
+  test_all: false
+  test_priority: "high_first"
+
+agent_communication:
+  - agent: "main"
+    message: "Please verify backend endpoints behavior and frontend UI state handling without OPENAI_API_KEY. After user provides key, we will enable full WebRTC."
