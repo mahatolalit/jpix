@@ -3,7 +3,7 @@ import "./App.css";
 import axios from "axios";
 import { Canvas, useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { useGLTF, useAnimations } from "@react-three/drei";
+import { useGLTF, useAnimations, Bounds } from "@react-three/drei";
 
 const BACKEND_URL = process.env.REACT_APP_BACKEND_URL;
 const API = `${BACKEND_URL}/api`;
@@ -335,7 +335,6 @@ function Robot3D({ speaking, perfLow, themeKey }) {
   );
 }
 
-// 4th enhancement: GLTF humanoid rig with skeletal animations
 function useGLBAvailable(url) {
   const [state, setState] = useState({ ready: false, mime: "", ok: false });
   useEffect(() => {
@@ -345,7 +344,6 @@ function useGLBAvailable(url) {
         const resp = await fetch(url, { method: "GET" });
         const ct = resp.headers.get("content-type") || "";
         const ok = resp.ok;
-        // Accept typical GLB types or generic binary
         const isGL = ok && (ct.includes("model/gltf-binary") || ct.includes("application/octet-stream") || ct.includes("model/gltf+json"));
         if (active) setState({ ready: !!isGL, mime: ct, ok });
       } catch (e) {
@@ -356,7 +354,7 @@ function useGLBAvailable(url) {
       active = false;
     };
   }, [url]);
-  return state; // {ready, mime, ok}
+  return state;
 }
 
 function HumanoidRig({ url = "/robot.glb", speaking }) {
@@ -435,8 +433,8 @@ function App() {
           </div>
         </div>
 
-        <main className="mt-8 grid lg:grid-cols-2 gap-10 items-center">
-          <section>
+        <main className="mt-8 grid lg:grid-cols-2 gap-8 items-stretch">
+          <section className="flex flex-col">
             <h2 className="text-4xl font-bold leading-tight">Talk to your 3D robot in real time</h2>
             <p className="mt-4 text-slate-300">Click the button to start a live conversation. The robot performs full 3D gestures while it speaks.</p>
 
@@ -457,35 +455,37 @@ function App() {
               </ul>
             )}
 
-            <footer className="mt-10 text-xs text-slate-500">Backend: {API}</footer>
+            <footer className="mt-auto pt-10 text-xs text-slate-500">Backend: {API}</footer>
           </section>
 
-          <section className="h-[520px] rounded-xl overflow-hidden border border-slate-800 bg-slate-950/40">
+          <section className="w-full h-[360px] sm:h-[420px] md:h-[480px] lg:h-[520px] xl:h-[600px] rounded-xl overflow-hidden border border-slate-800 bg-slate-950/40">
             <Canvas
+              style={{ width: "100%", height: "100%" }}
               shadows={!perfLow}
               dpr={perfLow ? [0.75, 1] : [1, 2]}
-              camera={{ position: [0, 1.8, 5.2], fov: perfLow ? 42 : 40 }}
+              camera={{ position: [0, 1.8, 5.2], fov: perfLow ? 42 : 40, near: 0.1, far: 100 }}
               gl={{
                 toneMapping: THREE.ACESFilmicToneMapping,
                 outputColorSpace: THREE.SRGBColorSpace,
                 antialias: !perfLow,
                 powerPreference: perfLow ? "low-power" : "high-performance",
+                preserveDrawingBuffer: false,
               }}
             >
               <Stage themeKey={themeKey} perfLow={perfLow}>
-                <Suspense fallback={<group><Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} /></group>}>
-                  {hasRig ? (
-                    <HumanoidRig url="/robot.glb" speaking={state === "connecting" || state === "connected"} />
-                  ) : (
-                    <Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} />
-                  )}
-                </Suspense>
+                <Bounds fit clip observe margin={1.2}>
+                  <Suspense fallback={<group><Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} /></group>}>
+                    {hasRig ? (
+                      <HumanoidRig url="/robot.glb" speaking={state === "connecting" || state === "connected"} />
+                    ) : (
+                      <Robot3D speaking={state === "connecting" || state === "connected"} perfLow={perfLow} themeKey={themeKey} />
+                    )}
+                  </Suspense>
+                </Bounds>
               </Stage>
             </Canvas>
             {!hasRig && (
-              <div className="text-xs text-slate-500 p-3 border-t border-slate-800 bg-slate-950/60">
-                Tip: add a GLB humanoid file at public/robot.glb to use a rigged model with skeletal animations. Detected MIME: {glbCheck.mime || "none"}
-              </div>
+              <div className="text-xs text-slate-500 p-3 border-t border-slate-800 bg-slate-950/60">Tip: add a GLB humanoid file at public/robot.glb to use a rigged model with skeletal animations.</div>
             )}
           </section>
         </main>
